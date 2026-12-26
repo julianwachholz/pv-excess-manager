@@ -1,0 +1,88 @@
+{
+  "entity": {
+    "sensor": {
+      "managed_power": {
+        "default": "mdi:flash"
+      },
+      "virtual_excess_power": {
+        "default": "mdi:flash"
+      },
+      "house_consumption": {
+        "default": "mdi:home-lightning-bolt"
+      },
+      "grid_import": {
+        "default": "mdi:transmission-tower-import"
+      },
+      "grid_export": {
+        "default": "mdi:transmission-tower-export"
+      },
+      "surplus": {
+        "default": "mdi:solar-power"
+      },
+      "data_status": {
+        "default": "mdi:database-check",
+        "state": {
+          "starting": "mdi:timer-sand",
+          "hold": "mdi:pause-circle",
+          "stopped": "mdi:database-off"
+        }
+      },
+      "status": {
+        "default": "mdi:information-outline",
+        "state": {
+          "on": "mdi:power-plug",
+          "off": "mdi:power-plug-off",
+          "forced": "mdi:alarm",
+          "feeding": "mdi:ev-station",
+          "blocked": "mdi:cancel",
+          "error": "mdi:alert-circle"
+        }
+      },
+      "goal": {
+        "default": "mdi:flag-outline",
+        "state": {
+          "pending": "mdi:flag",
+          "forced": "mdi:alarm",
+          "done": "mdi:flag-checkered",
+          "failed": "mdi:flag-remove"
+        }
+      },
+      "budget": {
+        "default": "mdi:cash-plus"
+      },
+      "daily_runtime": {
+        "default": "mdi:timer-play"
+      }
+    },
+    "switch": {
+      "active": {
+        "default": "mdi:toggle-switch"
+      },
+      "managed": {
+        "default": "mdi:check"
+      }
+    },
+    "number": {
+      "priority": {
+        "default": "mdi:order-numeric-ascending"
+      },
+      "battery_min_soc": {
+        "default": "mdi:battery-charging-low"
+      }
+    }
+  },
+  "services": {
+    "reload": {
+      "service": "mdi:reload"
+    },
+    "reset_device_runtime": {
+      "service": "mdi:timer-refresh"
+    },
+    "reset_goal": {
+      "service": "mdi:flag-remove"
+    },
+    "get_decision_log": {
+      "service": "mdi:text-box-search"
+    }
+  }
+}

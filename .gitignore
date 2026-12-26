@@ -16,3 +16,10 @@ coverage.xml
 # Home Assistant configuration
 config/*
 !config/configuration.yaml
+
+
+# replay data and output (never committed, section 10.4)
+replay-data/
+replay-out/
+*.replay.yaml
+*.history.json

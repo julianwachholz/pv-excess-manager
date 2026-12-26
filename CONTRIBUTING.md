@@ -15,8 +15,9 @@ Pull requests are the best way to propose changes to the codebase.
 
 1. Fork the repo and create your branch from `main`.
 2. If you've changed something, update the documentation.
-3. Make sure your code lints (using `scripts/lint`).
-4. Test you contribution.
+3. Make sure your code lints and the tests pass: `uv sync --group dev`, then `uv run ruff check .`,
+   `uv run ruff format --check .` and `uv run pytest`.
+4. Test your contribution.
 5. Issue that pull request!
 
 ## Any contributions you make will be under the MIT Software License
@@ -48,11 +49,13 @@ Use [ruff](https://astral.sh/ruff) to make sure the code follows the style.
 
 ## Test your code modification
 
-This project comes with development environment in a container, easy to launch
-if you use Visual Studio Code. With this container you will have a stand alone
-Home Assistant instance running and already configured with the included
-[`configuration.yaml`](./config/configuration.yaml)
-file.
+Every change needs tests: `tests/core` for the decision engine (no Home Assistant), `tests/ha` for the
+integration, `tests/replay` for the replay tool. They use synthetic entity ids and values only.
+
+This project comes with a development environment in a container, easy to launch
+if you use Visual Studio Code (`scripts/setup` installs the environment with `uv`). With this container you will
+have a stand alone Home Assistant instance running (`scripts/develop` or `make run`) and already configured with the
+included [`configuration.yaml`](./config/configuration.yaml) file.
 
 ## License
 

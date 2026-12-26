@@ -1,5 +1,5 @@
 {
     "name": "PV Excess Manager",
-    "homeassistant": "2026.3.1",
+    "homeassistant": "2026.12.0",
     "hacs": "2.0.5"
 }

@@ -4,4 +4,6 @@ set -e
 
 cd "$(dirname "$0")/.."
 
-python3 -m pip install --requirement requirements.txt
+# the development environment of pyproject.toml (Home Assistant 2026.12 and the test tools), as in CI
+python3 -m pip install uv
+uv sync --group dev

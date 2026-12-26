@@ -1,318 +1,170 @@
-"""Switch entities for PV Excess Manager devices."""
+"""Managed and Active switches (4.8, 4.9, 9.8)."""
 
 import logging
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.switch import SwitchEntity
-from homeassistant.components.switch.const import DOMAIN as SWITCH_DOMAIN
-from homeassistant.const import STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
-from homeassistant.core import Event, HomeAssistant, State, callback
-from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
-from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.const import STATE_ON
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.restore_state import RestoreEntity
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
 
-from . import const
-from .coordinator import PVExcessManagerCoordinator
+from . import const as c
+from .core import CycleResult, Kind
+from .core.reasons import format_reason
+from .entity import PVEMEntity
+from .inputs import on_state
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
-    from homeassistant.helpers.entity_platform import AddEntitiesCallback
+    from homeassistant.core import HomeAssistant
+    from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-    from .managed_device import ManagedDevice
+    from .hub import DeviceHandle, Hub
 
 logger = logging.getLogger(__name__)
 
+PLATFORM = "switch"
+
 
 async def async_setup_entry(
-    hass: HomeAssistant,
-    entry: ConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
-    """Set up the switch entries for each ManagedDevice."""
-    if entry.data.get(const.CONF_DEVICE_TYPE) == const.CONF_DEVICE_MAIN:
+    """Add the Managed and Active switches of a device entry."""
+    if entry.data.get(c.CONF_DEVICE_TYPE) == c.DEVICE_MAIN:
         return
-
-    coordinator = PVExcessManagerCoordinator.get_coordinator()
-    unique_id = entry.data.get(const.CONF_UNIQUE_ID)
-    device = coordinator.get_device_by_unique_id(unique_id)
-    if device is None:
-        logger.error(
-            "switch.async_setup_entry: device with unique_id '%s' not found in coordinator",
-            unique_id,
-        )
+    hub = hass.data[c.DATA_HUB]
+    handle = hub.devices.get(entry.data.get(c.CONF_UNIQUE_ID, ""))
+    if handle is None:
         return
-
-    async_add_entities(
-        [
-            ManagedDeviceSwitch(coordinator, hass, device),
-            ManagedDeviceManagedSwitch(hass, device),
-        ]
-    )
+    async_add_entities([ManagedSwitch(hub, handle), ActiveSwitch(hub, handle)])
 
 
-class ManagedDeviceSwitch(CoordinatorEntity, SwitchEntity):
-    """Switch entity reflecting the active/inactive state of a managed device."""
+class ManagedSwitch(PVEMEntity, SwitchEntity, RestoreEntity):
+    """Hands a device to the integration (on) or leaves it alone completely (off)."""
 
-    coordinator: PVExcessManagerCoordinator
-
-    _attr_icon = "mdi:toggle-switch"
-    _attr_name = "Active"
-
-    _entity_component_unrecorded_attributes = SwitchEntity._entity_component_unrecorded_attributes.union(
-        frozenset(
-            {
-                "is_managed",
-                "is_active",
-                "is_waiting",
-                "is_usable",
-                # "can_change_power",
-                # "duration_ontime_sec",
-                # "duration_power_sec",
-                "power_nominal",
-                "power_max",
-                "locked_until",
-                "power_locked_until",
-                "battery_min_soc",
-            }
-        )
-    )
-
-    def __init__(
-        self,
-        coordinator: PVExcessManagerCoordinator,
-        hass: HomeAssistant,
-        device: ManagedDevice,
-    ) -> None:
-        """Initialize the managed device switch."""
-        logger.debug("Adding ManagedDeviceSwitch for %s", device.name)
-
-        super().__init__(coordinator, context=device.unique_id)
-        self._hass = hass
-        self._device = device
-
-        self._attr_name = "Active"
-        self._attr_has_entity_name = True
-        self._attr_unique_id = f"pv_excess_manager_{device.slug}_active"
-        self.entity_id = f"{SWITCH_DOMAIN}.pv_excess_manager_{self._attr_unique_id}"
-
-        self._attr_is_on = device.is_active
+    def __init__(self, hub: Hub, handle: DeviceHandle) -> None:
+        super().__init__(hub, "managed", handle=handle, platform=PLATFORM)
+        self._attr_is_on = bool(handle.data.get(c.CONF_INITIAL_MANAGED, False))
 
     async def async_added_to_hass(self) -> None:
-        """Register state-change and managed-state-change listeners."""
+        """Restore the last state; without one use `initial_managed` (False for new devices)."""
+        last = await self.async_get_last_state()
+        if last is not None and last.state in ("on", "off"):
+            self._attr_is_on = last.state == STATE_ON
+        self.hub.set_managed(self.uid or "", bool(self._attr_is_on), toggled=False)
         await super().async_added_to_hass()
 
-        # Track the underlying device entity if configured, to react immediately to ON/OFF state changes
-        if self._device.entity_id:
-            self.async_on_remove(
-                async_track_state_change_event(
-                    self.hass,
-                    [self._device.entity_id],
-                    self._on_state_change,
-                )
-            )
+    def _write_keys(self) -> tuple[Any, Any]:
+        return (self._attr_is_on, None)
 
-        # React when the Managed switch toggles this device on or off
-        self.async_on_remove(
-            self.hass.bus.async_listen(
-                event_type=const.EVENT_PV_EXCESS_MANAGER_MANAGED_STATE_CHANGE,
-                listener=self._on_managed_state_change,
-            )
-        )
+    async def async_turn_on(self, **_kwargs: Any) -> None:
+        """Manage the device."""
+        self._set(on=True)
 
-        self._update_custom_attributes(self._device)
+    async def async_turn_off(self, **_kwargs: Any) -> None:
+        """Hand the device over completely."""
+        self._set(on=False)
 
-    @callback
-    def _on_managed_state_change(self, event: Event) -> None:
-        """Update state when the device's managed flag changes."""
-        if not event.data or event.data.get("device_unique_id") != self._device.unique_id:
-            return
-
-        device = self.coordinator.get_device_by_unique_id(self._device.unique_id) if self.coordinator else None
-        if device is None:
-            return
-
-        logger.info("Managed state changed for %s → %s", self._device.name, device.is_managed)
-        self._update_custom_attributes(device)
+    def _set(self, *, on: bool) -> None:
+        self._attr_is_on = on
         self.async_write_ha_state()
+        self.hub.set_managed(self.uid or "", on, toggled=True)
 
-    @callback
-    def _on_state_change(self, event: Event) -> None:
-        """Update switch state when the underlying power-sensor entity changes."""
-        if not event.data:
-            return
 
-        new_state: State | None = event.data.get("new_state")
-        if new_state is None or new_state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
-            return
+class ActiveSwitch(PVEMEntity, SwitchEntity):
+    """Shows whether the device runs; on/off switch it manually (basic/variable)."""
 
-        device = self.coordinator.get_device_by_unique_id(self._device.unique_id) if self.coordinator else None
-        if device is None:
-            return
-
-        new_is_on = device.is_active
-        if new_is_on == self._attr_is_on:
-            return
-
-        self._attr_is_on = new_is_on
-        self._update_custom_attributes(device)
-        self.async_write_ha_state()
-
-    def _update_custom_attributes(self, device: ManagedDevice) -> None:
-        """Populate extra state attributes from the device."""
-        if device.is_active and device.requested_power == 0:
-            device.requested_power = device.power_nominal
-
-        extra_attrs = {
-            "is_managed": device.is_managed,
-            "is_active": device.is_active,
-            "is_locked": device.is_locked,
-            "is_usable": device.is_usable,
-            "current_power": device.current_power,
-            "requested_power": device.requested_power,
-            "duration_ontime_sec": device.duration_ontime.total_seconds(),
-            "duration_offtime_sec": device.duration_offtime.total_seconds(),
-            "power_nominal": device.power_nominal,
-            "locked_until": device.locked_until.isoformat(),
-            "battery_min_soc": device.battery_min_soc,
-            "battery_soc": device.battery_soc,
-            "device_name": device.name,
+    _unrecorded_attributes = frozenset(
+        {
+            "explanation",
+            "effective_priority",
+            "is_managed",
+            "is_active",
+            "is_locked",
+            "is_usable",
+            "current_power",
+            "requested_power",
+            "power_nominal",
+            "power_max",
+            "locked_until",
+            "power_locked_until",
+            "battery_min_soc",
+            "battery_soc",
+            "device_name",
+            "can_change_power",
         }
-        if device.can_change_power:
-            extra_attrs.update(
-                {
-                    "can_change_power": device.can_change_power,
-                    "duration_power_sec": device.duration_power.total_seconds(),
-                    "power_max": device.power_max,
-                    "power_locked_until": device.power_locked_until.isoformat(),
-                }
-            )
+    )
+    _minor_write_interval = c.STATUS_WRITE_MIN
 
-        self._attr_extra_state_attributes = extra_attrs
-
-    @callback
-    def _handle_coordinator_update(self) -> None:
-        """Handle updated data from the coordinator."""
-        if not self.coordinator or not self.coordinator.data:
-            logger.warning("Coordinator not set!")
-            return
-
-        device: ManagedDevice | None = self.coordinator.data.get(self._device.unique_id)
-        if device is None:
-            logger.debug(
-                "Device %s (%s) not present in coordinator update",
-                self._device.name,
-                self._device.unique_id,
-            )
-            return
-
-        self._attr_is_on = device.is_active
-        self._update_custom_attributes(device)
-        self.async_write_ha_state()
-
-    def turn_on(self, **kwargs: Any) -> None:
-        """Schedule async turn-on."""
-        self.hass.async_create_task(self.async_turn_on(**kwargs))
-
-    async def async_turn_on(self, **_kwargs: Any) -> None:
-        """Activate the managed device."""
-        logger.info("Manually turning on %s", self._device.name)
-        device = self.coordinator.get_device_by_unique_id(self._device.unique_id) if self.coordinator else None
-        if device is None:
-            return
-
-        if not self._attr_is_on:
-            await device.activate(device.power_nominal)
-            self._attr_is_on = True
-            self._update_custom_attributes(device)
-            self.async_write_ha_state()
-
-    def turn_off(self, **kwargs: Any) -> None:
-        """Schedule async turn-off."""
-        self.hass.async_create_task(self.async_turn_off(**kwargs))
-
-    async def async_turn_off(self, **_kwargs: Any) -> None:
-        """Deactivate the managed device."""
-        logger.info("Manually turning off %s", self._device.name)
-        device = self.coordinator.get_device_by_unique_id(self._device.unique_id) if self.coordinator else None
-        if device is None:
-            return
-
-        if self._attr_is_on:
-            await device.deactivate()
-            self._attr_is_on = False
-            self._update_custom_attributes(device)
-            self.async_write_ha_state()
-
-    @property
-    def device_info(self) -> DeviceInfo:
-        """Return device info for the managed device."""
-        return DeviceInfo(
-            entry_type=DeviceEntryType.SERVICE,
-            identifiers={(const.DOMAIN, self._device.name)},
-            name=f"{const.NAME}: {self._device.name}",
-            manufacturer=const.AUTHOR,
-            model=const.NAME,
-        )
-
-
-class ManagedDeviceManagedSwitch(SwitchEntity, RestoreEntity):
-    """Enable a device for PV Excess Manager optimisation."""
-
-    _attr_icon = "mdi:check"
-
-    def __init__(self, hass: HomeAssistant, device: ManagedDevice) -> None:
-        """Initialize the managed switch."""
-        self._hass = hass
-        self._device = device
-
-        self._attr_name = "Managed"
-        self._attr_has_entity_name = True
-        self._attr_unique_id = f"pv_excess_manager_{device.slug}_managed"
-        self.entity_id = f"{SWITCH_DOMAIN}.{self._attr_unique_id}"
-
-        self._attr_is_on = True
-
-    async def async_added_to_hass(self) -> None:
-        """Restore the last known managed state."""
-        await super().async_added_to_hass()
-
-        last_state = await self.async_get_last_state()
-        # Default to True (managed) on first setup so devices participate in optimisation immediately
-        self._attr_is_on = last_state.state == STATE_ON if last_state is not None else True
-
-        self._apply_to_device()
-
-    async def async_turn_on(self, **_kwargs: Any) -> None:
-        """Enable the device for PV Excess Manager optimisation."""
-        self._attr_is_on = True
-        self.async_write_ha_state()
-        self._apply_to_device()
-
-    async def async_turn_off(self, **_kwargs: Any) -> None:
-        """Disable the device for PV Excess Manager optimisation."""
+    def __init__(self, hub: Hub, handle: DeviceHandle) -> None:
+        super().__init__(hub, "active", handle=handle, platform=PLATFORM)
+        # the 0.x entity id pattern (doubled prefix) is kept
+        self.entity_id = f"{PLATFORM}.{c.DOMAIN}_{self._attr_unique_id}"
         self._attr_is_on = False
-        self.async_write_ha_state()
-        self._apply_to_device()
 
-    def _apply_to_device(self) -> None:
-        """Propagate the managed state to the device and notify listeners."""
-        if not self._device:
+    def _update(self, result: CycleResult | None) -> None:
+        handle = self.hub.devices.get(self.uid or "", self.handle)
+        if handle is None:
             return
+        spec = handle.spec
+        rt = self.hub.runtime(spec.uid)
+        if spec.kind is Kind.SELF_REGULATING:
+            self._attr_is_on = bool(rt and rt.feed.charging)
+        elif spec.entity_id is not None and self.hass is not None:
+            observed = on_state(self.hass.states.get(spec.entity_id))
+            self._attr_is_on = observed if observed is not None else bool(rt and rt.last_seen_on)
+        explanation = result.explanations.get(spec.uid) if result is not None else None
+        policy = handle.policy.last
+        now = dt_util.utcnow()
+        tz = self.hub.main.tz if self.hub.main is not None else dt_util.get_default_time_zone()
+        locked = rt is not None and rt.locked_until is not None and rt.locked_until > now
+        attrs: dict[str, Any] = {
+            "reason": explanation.reason.value if explanation else None,
+            "explanation": format_reason(explanation.reason, explanation.params, tz) if explanation else None,
+            "effective_priority": explanation.priority if explanation else int(handle.priority),
+            "is_managed": bool(handle.managed),
+            "is_active": self._attr_is_on,
+            "is_locked": locked,
+            "is_usable": policy.usable if policy else None,
+            "current_power": rt.last_power_w if rt else None,
+            "requested_power": rt.setpoint_w if rt and spec.kind is Kind.VARIABLE else spec.nominal_w,
+            "power_nominal": spec.nominal_w,
+            "locked_until": rt.locked_until.isoformat() if locked and rt and rt.locked_until else None,
+            "battery_min_soc": policy.min_soc if policy else handle.min_soc,
+            "battery_soc": result.snapshot.soc if result else None,
+            "device_name": spec.name,
+        }
+        if spec.variable is not None:
+            attrs["can_change_power"] = True
+            attrs["power_max"] = spec.variable.max_w
+            hold = rt.power_locked_until if rt else None
+            attrs["power_locked_until"] = hold.isoformat() if hold and hold > now else None
+        self._attr_extra_state_attributes = attrs
 
-        self._device.is_managed = self._attr_is_on
-        self._hass.bus.async_fire(
-            event_type=const.EVENT_PV_EXCESS_MANAGER_MANAGED_STATE_CHANGE,
-            event_data={"device_unique_id": self._device.unique_id},
-        )
+    def _write_keys(self) -> tuple[Any, Any]:
+        # state, reason, managed and lock at once; measurements and the explanation only every STATUS_WRITE_MIN
+        attrs = self._attr_extra_state_attributes or {}
+        main = tuple(attrs.get(key) for key in ("reason", "is_managed", "locked_until", "power_locked_until"))
+        return ((self._attr_is_on, *main), repr(attrs))
 
-    @property
-    def device_info(self) -> DeviceInfo:
-        """Return device info for the managed device."""
-        return DeviceInfo(
-            entry_type=DeviceEntryType.SERVICE,
-            identifiers={(const.DOMAIN, self._device.name)},
-            name=f"{const.NAME}: {self._device.name}",
-            manufacturer=const.AUTHOR,
-            model=const.NAME,
-        )
+    async def async_turn_on(self, **_kwargs: Any) -> None:
+        """Switch the device on manually (lock: max(external override, min on))."""
+        self._manual(on=True)
+
+    async def async_turn_off(self, **_kwargs: Any) -> None:
+        """Switch the device off manually (lock: max(external override, min off))."""
+        self._manual(on=False)
+
+    def _manual(self, *, on: bool) -> None:
+        handle = self.hub.devices.get(self.uid or "", self.handle)
+        if handle is None:
+            return
+        if handle.spec.kind is Kind.SELF_REGULATING:
+            raise ServiceValidationError(translation_domain=c.DOMAIN, translation_key="self_regulating_active")
+        if not self.hub.manual(handle.uid, on=on):
+            logger.info(
+                "%s: not switched %s manually (not managed, unavailable or not running yet)",
+                handle.spec.name,
+                "on" if on else "off",
+            )

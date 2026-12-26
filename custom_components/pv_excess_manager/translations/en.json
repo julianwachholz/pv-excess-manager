@@ -1,257 +1,650 @@
 {
   "config": {
-    "abort": {
-      "already_configured": "Device is already configured"
-    },
     "step": {
       "user": {
-        "title": "Add device",
+        "title": "PV Excess Manager",
+        "description": "Inputs and timing of the surplus calculation.",
         "data": {
-          "name": "Name",
-          "device_type": "Device type"
+          "grid_consumption_entity_id": "Grid power",
+          "grid_invert": "Invert grid sign",
+          "power_production_entity_ids": "Production sensors",
+          "battery_consumption_entity_id": "Battery power",
+          "battery_invert": "Invert battery sign",
+          "battery_soc_entity_id": "Battery state of charge",
+          "battery_charge_power_w": "Battery charge power",
+          "reset_time": "Daily reset time",
+          "min_interval_sec": "Minimum interval",
+          "heartbeat_sec": "Heartbeat"
         },
         "data_description": {
-          "name": "A friendly name for this device.",
-          "device_type": "Select whether this is a basic on/off device or a variable-power device."
-        }
-      },
-      "device_main": {
-        "title": "Main configuration",
-        "data": {
-          "refresh_period_sec": "Refresh period",
-          "grid_consumption_entity_id": "Grid consumption entity",
-          "power_production_entity_id": "Power production entity",
-          "subscribe_to_events": "Subscribe to state-change events",
-          "battery_soc_entity_id": "Battery state of charge entity",
-          "battery_consumption_entity_id": "Battery consumption entity",
-          "reset_time": "Daily reset time"
+          "grid_consumption_entity_id": "Power at the grid connection in W, positive = import. Use the meter's own sensor; if it reports export as positive, turn on Invert grid sign.",
+          "grid_invert": "Turn on if the grid sensor reports export as positive.",
+          "power_production_entity_ids": "PV and other production sources, summed. An unavailable source counts as 0 W (for example a balcony inverter at night). Used for house consumption, the energy balance check and the feed's PV value; the surplus itself comes from the grid and battery only.",
+          "battery_consumption_entity_id": "Battery power in W, positive = discharge. Leave empty without a battery.",
+          "battery_invert": "Turn on if the battery sensor reports charging as positive.",
+          "battery_soc_entity_id": "Battery state of charge in %. Only devices with a minimum battery SOC need it.",
+          "battery_charge_power_w": "Below a device's minimum SOC, it may still use surplus beyond this battery charge rate. Empty: devices below their minimum SOC do not start or increase.",
+          "reset_time": "Start of the goal day; daily runtimes are reset at this time.",
+          "min_interval_sec": "Minimum time between two evaluations.",
+          "heartbeat_sec": "Evaluate at least this often while the inputs are silent."
         },
-        "data_description": {
-          "refresh_period_sec": "How often (in seconds) the algorithm re-evaluates device states.",
-          "grid_consumption_entity_id": "Sensor reporting current grid import/export power (negative = export).",
-          "power_production_entity_id": "Sensor reporting total PV production power. Leave empty if not available.",
-          "subscribe_to_events": "When enabled, the algorithm also reacts immediately to sensor state-change events instead of only polling.",
-          "battery_soc_entity_id": "Sensor reporting the battery state of charge in percent. Leave empty if no battery is present.",
-          "battery_consumption_entity_id": "Sensor reporting current battery charge/discharge power. Leave empty if no battery is present.",
-          "reset_time": "Time of day at which daily runtimes are reset."
+        "sections": {
+          "data_quality": {
+            "name": "Data quality",
+            "description": "Freshness and plausibility checks of the inputs.",
+            "data": {
+              "input_max_age_sec": "Maximum input age",
+              "soc_max_age_sec": "Maximum SOC age",
+              "hold_sec": "Hold time",
+              "smoothing_sec": "Smoothing window",
+              "production_includes_battery": "Production includes battery",
+              "max_power_w": "Plausibility limit",
+              "balance_tolerance_w": "Energy balance tolerance"
+            },
+            "data_description": {
+              "input_max_age_sec": "Grid and battery readings older than this count as missing. 0 turns the check off.",
+              "soc_max_age_sec": "State of charge readings older than this count as missing. 0 = off.",
+              "hold_sec": "How long missing input data holds decisions before the surplus is treated as 0 W.",
+              "smoothing_sec": "The surplus is averaged over this window; a start also needs the latest reading to confirm it. 0 = off.",
+              "production_includes_battery": "Turn on if the production sensor is a hybrid inverter's AC output, which already includes the battery.",
+              "max_power_w": "Grid, battery and production readings above this are rejected.",
+              "balance_tolerance_w": "How far the computed house consumption may fall below 0 W before a reading is rejected."
+            }
+          }
         }
       },
-      "device_basic": {
-        "title": "Basic device configuration",
+      "device": {
+        "title": "New device",
+        "description": "Name and kind of the device.",
         "data": {
           "name": "Name",
+          "device_type": "Kind"
+        },
+        "data_description": {
+          "name": "Display name. The entity ids are derived from the first name and never change.",
+          "device_type": "How the device is controlled. The kind cannot be changed later."
+        }
+      },
+      "basic": {
+        "title": "On/off device",
+        "description": "On/off device. {name} starts unmanaged: switch on its Managed switch once the settings are right.",
+        "data": {
           "entity_id": "Controlled entity",
           "nominal_power": "Nominal power",
-          "power_sensor_entity_id": "Power sensor entity",
-          "check_usable_template": "Check usable template",
+          "power_sensor_entity_id": "Power sensor",
+          "check_usable_template": "Usable condition",
           "delay_activate_min": "Activation delay",
-          "ontime_duration_min": "Minimum ON time",
+          "ontime_duration_min": "Minimum on time",
           "delay_deactivate_min": "Deactivation delay",
-          "offtime_duration_min": "Minimum OFF time",
+          "offtime_duration_min": "Minimum off time",
+          "ramp_grace_min": "Ramp grace",
+          "external_override_min": "Override time",
           "activate_actions": "Activation actions",
           "deactivate_actions": "Deactivation actions",
-          "standby_power": "Standby power threshold",
-          "min_daily_runtime": "Minimum daily runtime",
-          "max_daily_runtime": "Maximum daily runtime",
-          "offpeak_time": "Off-peak fallback time"
+          "standby_power": "Standby power",
+          "max_daily_runtime": "Maximum daily runtime"
         },
         "data_description": {
-          "name": "A friendly name for this device.",
-          "entity_id": "The switch, boolean, or similar entity that physically turns this device on or off.",
-          "nominal_power": "Expected power consumption when the device is turned on (watts).",
-          "power_sensor_entity_id": "Sensor reporting the actual power consumption of this device. Used instead of nominal power once the device is on.",
-          "check_usable_template": "A template that evaluates to true when this device is eligible to be switched on.",
-          "delay_activate_min": "Minimum time (minutes) of sufficient excess power before the device is turned on.",
-          "ontime_duration_min": "Minimum time (minutes) the device must stay on after being activated.",
-          "delay_deactivate_min": "Minimum time (minutes) of insufficient excess power before the device is turned off.",
-          "offtime_duration_min": "Minimum time (minutes) the device must stay off after being deactivated.",
-          "activate_actions": "Actions to execute when the device is activated.",
-          "deactivate_actions": "Actions to execute when the device is deactivated.",
-          "standby_power": "If the device is on and its measured power drops below this threshold (watts), it is immediately deactivated and will not be re-enabled until the next daily reset.",
-          "min_daily_runtime": "Force the device on at the off-peak time if it has not yet accumulated this many minutes of runtime today.",
-          "max_daily_runtime": "Switch the device off once it has accumulated this many minutes of runtime today.",
-          "offpeak_time": "Time of day at which the device is force-started if its minimum daily runtime has not been reached."
+          "entity_id": "The switch or similar entity that turns the device on and off. A select needs activation and deactivation actions.",
+          "nominal_power": "Additional draw in W when the device is switched on (not counting its standby draw).",
+          "power_sensor_entity_id": "Measured draw of the device. Several devices may share one sensor; the draw is split by nominal power.",
+          "check_usable_template": "Template; the device is used only while it renders true. An error counts as false.",
+          "delay_activate_min": "Surplus must last this long before the device starts.",
+          "ontime_duration_min": "Once started, the device stays on at least this long.",
+          "delay_deactivate_min": "A shortfall must last this long before the device stops.",
+          "offtime_duration_min": "Once stopped, the device stays off at least this long.",
+          "ramp_grace_min": "Time after switching on before the measured draw is trusted (heat pumps about 15 minutes).",
+          "external_override_min": "After a manual or outside switch, the device is left alone at least this long (and at least for its minimum on or off time).",
+          "activate_actions": "Run instead of turning the controlled entity on.",
+          "deactivate_actions": "Run instead of turning the controlled entity off.",
+          "standby_power": "If the measured draw stays below this, the device is switched off until the next daily reset. 0 = off. Ignored for shared power sensors.",
+          "max_daily_runtime": "The device stops after this runtime per day. Empty = no limit."
+        },
+        "sections": {
+          "policies": {
+            "name": "Policies",
+            "description": "Templates that override the Priority and Minimum battery SOC numbers.",
+            "data": {
+              "priority_template": "Priority template",
+              "battery_min_soc_template": "Minimum battery SOC template"
+            },
+            "data_description": {
+              "priority_template": "Template giving a priority 1-100; overrides the Priority number while it renders a valid value.",
+              "battery_min_soc_template": "Template giving a minimum SOC 0-100; overrides the Minimum battery SOC number while valid."
+            }
+          },
+          "goal": {
+            "name": "Goal",
+            "description": "Run the device until a condition is met; force it on at the latest start if surplus did not do it.",
+            "data": {
+              "goal_enabled": "Goal",
+              "goal_needed_template": "Needed condition",
+              "goal_done_template": "Done condition",
+              "goal_latest_start": "Latest start",
+              "goal_force_until": "Force until",
+              "goal_force_template": "Force condition",
+              "goal_max_forced_min": "Maximum forced runtime",
+              "goal_surplus_use": "Surplus runs"
+            },
+            "data_description": {
+              "goal_enabled": "Run the device until a goal is met, forced at a latest start time if necessary.",
+              "goal_needed_template": "Template; true when the goal is needed (for example tank cold).",
+              "goal_done_template": "Template; true when the goal is met. A forced run then ends: the device runs on only while surplus covers it, even during its minimum on time. Runs started on surplus or by hand keep their minimum on time unless forcing took them over (with surplus runs only while pending the device stops at once).",
+              "goal_latest_start": "If the goal is still pending at this time, the device is forced on. Empty = never forced.",
+              "goal_force_until": "End of the forcing window. Empty or the reset time = end of the goal day.",
+              "goal_force_template": "Template; forcing is allowed only while true (for example low tariff).",
+              "goal_max_forced_min": "Cap on forced runtime per goal day.",
+              "goal_surplus_use": "Whether the device also runs on surplus when the goal is not pending."
+            }
+          }
         }
       },
-      "device_variable": {
-        "title": "Variable power device configuration",
+      "variable": {
+        "title": "Variable power device",
+        "description": "Variable power device. {name} starts unmanaged: switch on its Managed switch once the settings are right.",
         "data": {
-          "name": "Name",
           "entity_id": "Controlled entity",
-          "nominal_power": "Nominal power",
-          "power_sensor_entity_id": "Power sensor entity",
-          "power_entity_id": "Power control entity",
+          "nominal_power": "Minimum power",
+          "power_sensor_entity_id": "Power sensor",
+          "power_entity_id": "Power entity",
           "power_max": "Maximum power",
           "power_step": "Power step",
-          "duration_power_min": "Minimum duration per power level",
-          "check_usable_template": "Check usable template",
+          "duration_power_min": "Power hold",
+          "power_divide_factor": "Power divide factor",
+          "check_usable_template": "Usable condition",
           "delay_activate_min": "Activation delay",
-          "ontime_duration_min": "Minimum ON time",
+          "ontime_duration_min": "Minimum on time",
           "delay_deactivate_min": "Deactivation delay",
-          "offtime_duration_min": "Minimum OFF time",
+          "offtime_duration_min": "Minimum off time",
+          "ramp_grace_min": "Ramp grace",
+          "external_override_min": "Override time",
           "activate_actions": "Activation actions",
           "deactivate_actions": "Deactivation actions",
-          "power_divide_factor": "Power divide factor",
-          "standby_power": "Standby power threshold",
-          "min_daily_runtime": "Minimum daily runtime",
-          "max_daily_runtime": "Maximum daily runtime",
-          "offpeak_time": "Off-peak fallback time"
+          "standby_power": "Standby power",
+          "max_daily_runtime": "Maximum daily runtime"
         },
         "data_description": {
-          "name": "A friendly name for this device.",
-          "entity_id": "The entity used to toggle the device on or off.",
-          "nominal_power": "Initial power level used when the device is first activated (watts).",
-          "power_sensor_entity_id": "Sensor reporting the actual power consumption of this device.",
-          "power_entity_id": "The number or input_number entity used to set the current power level of this device.",
-          "power_max": "Maximum allowed power for this device (watts).",
-          "power_step": "Increment by which the power is raised or lowered each cycle (watts).",
-          "duration_power_min": "Minimum time (minutes) the device must hold a power level before it is changed again.",
-          "check_usable_template": "A template that evaluates to true when this device is eligible to be switched on.",
-          "delay_activate_min": "Minimum time (minutes) of sufficient excess power before the device is turned on.",
-          "ontime_duration_min": "Minimum time (minutes) the device must stay on after being activated.",
-          "delay_deactivate_min": "Minimum time (minutes) of insufficient excess power before the device is turned off.",
-          "offtime_duration_min": "Minimum time (minutes) the device must stay off after being deactivated.",
-          "activate_actions": "Actions to execute when the device is activated.",
-          "deactivate_actions": "Actions to execute when the device is deactivated.",
-          "power_divide_factor": "Divide the excess power by this factor before applying it to the power control entity (e.g. for three-phase devices set to 3).",
-          "standby_power": "If the device is on and its measured power drops below this threshold (watts), it is immediately deactivated and will not be re-enabled until the next daily reset.",
-          "min_daily_runtime": "Force the device on at the off-peak time if it has not yet accumulated this many minutes of runtime today.",
-          "max_daily_runtime": "Switch the device off once it has accumulated this many minutes of runtime today.",
-          "offpeak_time": "Time of day at which the device is force-started if its minimum daily runtime has not been reached."
+          "entity_id": "The switch or similar entity that turns the device on and off. A select needs activation and deactivation actions.",
+          "nominal_power": "Lowest power level in W; the device starts at this level or above.",
+          "power_sensor_entity_id": "Measured draw of the device. Several devices may share one sensor; the draw is split by nominal power.",
+          "power_entity_id": "Number or similar entity that sets the device's power.",
+          "power_max": "Highest power level in W.",
+          "power_step": "Power levels are set in steps of this size (W).",
+          "duration_power_min": "Minimum time before an increase.",
+          "power_divide_factor": "The power is divided by this before it is written to the power entity (for example 230 for amps).",
+          "check_usable_template": "Template; the device is used only while it renders true. An error counts as false.",
+          "delay_activate_min": "Surplus must last this long before the device starts.",
+          "ontime_duration_min": "Once started, the device stays on at least this long.",
+          "delay_deactivate_min": "A shortfall must last this long before the device stops.",
+          "offtime_duration_min": "Once stopped, the device stays off at least this long.",
+          "ramp_grace_min": "Time after switching on before the measured draw is trusted (heat pumps about 15 minutes).",
+          "external_override_min": "After a manual or outside switch, the device is left alone at least this long (and at least for its minimum on or off time).",
+          "activate_actions": "Run instead of turning the controlled entity on.",
+          "deactivate_actions": "Run instead of turning the controlled entity off.",
+          "standby_power": "If the measured draw stays below this, the device is switched off until the next daily reset. 0 = off. Ignored for shared power sensors.",
+          "max_daily_runtime": "The device stops after this runtime per day. Empty = no limit."
+        },
+        "sections": {
+          "policies": {
+            "name": "Policies",
+            "description": "Templates that override the Priority and Minimum battery SOC numbers.",
+            "data": {
+              "priority_template": "Priority template",
+              "battery_min_soc_template": "Minimum battery SOC template"
+            },
+            "data_description": {
+              "priority_template": "Template giving a priority 1-100; overrides the Priority number while it renders a valid value.",
+              "battery_min_soc_template": "Template giving a minimum SOC 0-100; overrides the Minimum battery SOC number while valid."
+            }
+          },
+          "goal": {
+            "name": "Goal",
+            "description": "Run the device until a condition is met; force it on at the latest start if surplus did not do it.",
+            "data": {
+              "goal_enabled": "Goal",
+              "goal_needed_template": "Needed condition",
+              "goal_done_template": "Done condition",
+              "goal_latest_start": "Latest start",
+              "goal_force_until": "Force until",
+              "goal_force_template": "Force condition",
+              "goal_max_forced_min": "Maximum forced runtime",
+              "goal_surplus_use": "Surplus runs"
+            },
+            "data_description": {
+              "goal_enabled": "Run the device until a goal is met, forced at a latest start time if necessary.",
+              "goal_needed_template": "Template; true when the goal is needed (for example tank cold).",
+              "goal_done_template": "Template; true when the goal is met. A forced run then ends: the device runs on only while surplus covers it, even during its minimum on time. Runs started on surplus or by hand keep their minimum on time unless forcing took them over (with surplus runs only while pending the device stops at once).",
+              "goal_latest_start": "If the goal is still pending at this time, the device is forced on. Empty = never forced.",
+              "goal_force_until": "End of the forcing window. Empty or the reset time = end of the goal day.",
+              "goal_force_template": "Template; forcing is allowed only while true (for example low tariff).",
+              "goal_max_forced_min": "Cap on forced runtime per goal day.",
+              "goal_surplus_use": "Whether the device also runs on surplus when the goal is not pending."
+            }
+          }
+        }
+      },
+      "self_regulating": {
+        "title": "Self-regulating device",
+        "description": "A device that regulates its own power (for example a wallbox in PV-surplus mode) and is fed a budget. {name} starts unmanaged: switch on its Managed switch once the settings are right.",
+        "data": {
+          "power_sensor_entity_id": "Power sensor",
+          "nominal_power": "Minimum start power",
+          "power_max": "Maximum budget",
+          "check_usable_template": "Usable condition",
+          "feed_actions": "Feed actions",
+          "feed_interval_sec": "Feed interval",
+          "idle_release_min": "Idle release",
+          "delay_activate_min": "Charging start debounce",
+          "delay_deactivate_min": "Charging stop debounce",
+          "activate_actions": "Charging start actions",
+          "deactivate_actions": "Charging stop actions"
+        },
+        "data_description": {
+          "power_sensor_entity_id": "Measured draw of the device.",
+          "nominal_power": "The device needs at least this budget (W) to start drawing.",
+          "power_max": "Highest budget handed to the device (W).",
+          "check_usable_template": "Template; the device gets a budget only while it renders true (for example car connected).",
+          "feed_actions": "Run every feed interval with the variables pgrid, ppv, pakku, budget_w, draw_w, grid_w, pv_w, battery_w, soc and data_status.",
+          "feed_interval_sec": "How often the feed actions run.",
+          "idle_release_min": "Release the reserved budget to other devices after not drawing this long.",
+          "delay_activate_min": "Drawing for this long counts as charging.",
+          "delay_deactivate_min": "Not drawing for this long ends charging.",
+          "activate_actions": "Run when charging starts.",
+          "deactivate_actions": "Run when charging stops."
+        },
+        "sections": {
+          "policies": {
+            "name": "Policies",
+            "description": "Templates that override the Priority and Minimum battery SOC numbers.",
+            "data": {
+              "priority_template": "Priority template",
+              "battery_min_soc_template": "Minimum battery SOC template"
+            },
+            "data_description": {
+              "priority_template": "Template giving a priority 1-100; overrides the Priority number while it renders a valid value.",
+              "battery_min_soc_template": "Template giving a minimum SOC 0-100; overrides the Minimum battery SOC number while valid."
+            }
+          }
         }
       }
+    },
+    "error": {
+      "name_exists": "A device with this name already exists.",
+      "name_reserved": "This name cannot be used; choose another one.",
+      "invalid_template": "Not a valid template: {templates}.",
+      "nominal_power_required": "Enter a nominal power greater than 0 W.",
+      "power_max_le_nominal": "The maximum power must be greater than the nominal power.",
+      "step_invalid": "The power step must be greater than 0 W.",
+      "needs_actions": "A select entity needs activation and deactivation actions.",
+      "feed_actions_required": "A self-regulating device needs feed actions.",
+      "goal_conditions_required": "A goal needs a needed condition and a done condition.",
+      "force_until_invalid": "Force until must lie after the latest start within the goal day.",
+      "entity_not_found": "The entity does not exist.",
+      "entity_in_use": "Another device already controls this entity. Configure that device instead; two devices on one entity would switch the same load."
+    },
+    "abort": {
+      "already_configured": "PV Excess Manager is already configured.",
+      "not_configured": "Set up the main configuration first."
     }
   },
   "options": {
-    "abort": {
-      "unsupported_device_type": "Device type '{device_type}' is no longer supported. Delete this device and add it again as a basic or variable power device."
-    },
     "step": {
-      "device_main": {
-        "title": "Main configuration",
+      "user": {
+        "title": "PV Excess Manager",
+        "description": "Inputs and timing of the surplus calculation.",
         "data": {
-          "refresh_period_sec": "Refresh period",
-          "grid_consumption_entity_id": "Grid consumption entity",
-          "power_production_entity_id": "Power production entity",
-          "subscribe_to_events": "Subscribe to state-change events",
-          "battery_soc_entity_id": "Battery state of charge entity",
-          "battery_consumption_entity_id": "Battery consumption entity",
-          "reset_time": "Daily reset time"
+          "grid_consumption_entity_id": "Grid power",
+          "grid_invert": "Invert grid sign",
+          "power_production_entity_ids": "Production sensors",
+          "battery_consumption_entity_id": "Battery power",
+          "battery_invert": "Invert battery sign",
+          "battery_soc_entity_id": "Battery state of charge",
+          "battery_charge_power_w": "Battery charge power",
+          "reset_time": "Daily reset time",
+          "min_interval_sec": "Minimum interval",
+          "heartbeat_sec": "Heartbeat"
         },
         "data_description": {
-          "refresh_period_sec": "How often (in seconds) the algorithm re-evaluates device states.",
-          "grid_consumption_entity_id": "Sensor reporting current grid import/export power (negative = export).",
-          "power_production_entity_id": "Sensor reporting total PV production power. Leave empty if not available.",
-          "subscribe_to_events": "When enabled, the algorithm also reacts immediately to sensor state-change events instead of only polling.",
-          "battery_soc_entity_id": "Sensor reporting the battery state of charge in percent. Leave empty if no battery is present.",
-          "battery_consumption_entity_id": "Sensor reporting current battery charge/discharge power. Leave empty if no battery is present.",
-          "reset_time": "Time of day at which daily runtimes are reset."
+          "grid_consumption_entity_id": "Power at the grid connection in W, positive = import. Use the meter's own sensor; if it reports export as positive, turn on Invert grid sign.",
+          "grid_invert": "Turn on if the grid sensor reports export as positive.",
+          "power_production_entity_ids": "PV and other production sources, summed. An unavailable source counts as 0 W (for example a balcony inverter at night). Used for house consumption, the energy balance check and the feed's PV value; the surplus itself comes from the grid and battery only.",
+          "battery_consumption_entity_id": "Battery power in W, positive = discharge. Leave empty without a battery.",
+          "battery_invert": "Turn on if the battery sensor reports charging as positive.",
+          "battery_soc_entity_id": "Battery state of charge in %. Only devices with a minimum battery SOC need it.",
+          "battery_charge_power_w": "Below a device's minimum SOC, it may still use surplus beyond this battery charge rate. Empty: devices below their minimum SOC do not start or increase.",
+          "reset_time": "Start of the goal day; daily runtimes are reset at this time.",
+          "min_interval_sec": "Minimum time between two evaluations.",
+          "heartbeat_sec": "Evaluate at least this often while the inputs are silent."
+        },
+        "sections": {
+          "data_quality": {
+            "name": "Data quality",
+            "description": "Freshness and plausibility checks of the inputs.",
+            "data": {
+              "input_max_age_sec": "Maximum input age",
+              "soc_max_age_sec": "Maximum SOC age",
+              "hold_sec": "Hold time",
+              "smoothing_sec": "Smoothing window",
+              "production_includes_battery": "Production includes battery",
+              "max_power_w": "Plausibility limit",
+              "balance_tolerance_w": "Energy balance tolerance"
+            },
+            "data_description": {
+              "input_max_age_sec": "Grid and battery readings older than this count as missing. 0 turns the check off.",
+              "soc_max_age_sec": "State of charge readings older than this count as missing. 0 = off.",
+              "hold_sec": "How long missing input data holds decisions before the surplus is treated as 0 W.",
+              "smoothing_sec": "The surplus is averaged over this window; a start also needs the latest reading to confirm it. 0 = off.",
+              "production_includes_battery": "Turn on if the production sensor is a hybrid inverter's AC output, which already includes the battery.",
+              "max_power_w": "Grid, battery and production readings above this are rejected.",
+              "balance_tolerance_w": "How far the computed house consumption may fall below 0 W before a reading is rejected."
+            }
+          }
         }
       },
-      "device_basic": {
-        "title": "Basic device configuration",
+      "basic": {
+        "title": "On/off device",
+        "description": "Settings of {name}. The kind cannot be changed; a new name keeps the entity ids.",
         "data": {
           "name": "Name",
           "entity_id": "Controlled entity",
           "nominal_power": "Nominal power",
-          "power_sensor_entity_id": "Power sensor entity",
-          "check_usable_template": "Check usable template",
+          "power_sensor_entity_id": "Power sensor",
+          "check_usable_template": "Usable condition",
           "delay_activate_min": "Activation delay",
-          "ontime_duration_min": "Minimum ON time",
+          "ontime_duration_min": "Minimum on time",
           "delay_deactivate_min": "Deactivation delay",
-          "offtime_duration_min": "Minimum OFF time",
+          "offtime_duration_min": "Minimum off time",
+          "ramp_grace_min": "Ramp grace",
+          "external_override_min": "Override time",
           "activate_actions": "Activation actions",
           "deactivate_actions": "Deactivation actions",
-          "standby_power": "Standby power threshold",
-          "min_daily_runtime": "Minimum daily runtime",
-          "max_daily_runtime": "Maximum daily runtime",
-          "offpeak_time": "Off-peak fallback time"
+          "standby_power": "Standby power",
+          "max_daily_runtime": "Maximum daily runtime"
         },
         "data_description": {
-          "name": "A friendly name for this device.",
-          "entity_id": "The switch, boolean, or similar entity that physically turns this device on or off.",
-          "nominal_power": "Expected power consumption when the device is turned on (watts).",
-          "power_sensor_entity_id": "Sensor reporting the actual power consumption of this device. Used instead of nominal power once the device is on.",
-          "check_usable_template": "A template that evaluates to true when this device is eligible to be switched on.",
-          "delay_activate_min": "Minimum time (minutes) of sufficient excess power before the device is turned on.",
-          "ontime_duration_min": "Minimum time (minutes) the device must stay on after being activated.",
-          "delay_deactivate_min": "Minimum time (minutes) of insufficient excess power before the device is turned off.",
-          "offtime_duration_min": "Minimum time (minutes) the device must stay off after being deactivated.",
-          "activate_actions": "Actions to execute when the device is activated.",
-          "deactivate_actions": "Actions to execute when the device is deactivated.",
-          "standby_power": "If the device is on and its measured power drops below this threshold (watts), it is immediately deactivated and will not be re-enabled until the next daily reset.",
-          "min_daily_runtime": "Force the device on at the off-peak time if it has not yet accumulated this many minutes of runtime today.",
-          "max_daily_runtime": "Switch the device off once it has accumulated this many minutes of runtime today.",
-          "offpeak_time": "Time of day at which the device is force-started if its minimum daily runtime has not been reached."
+          "name": "Display name. The entity ids are derived from the first name and never change.",
+          "entity_id": "The switch or similar entity that turns the device on and off. A select needs activation and deactivation actions.",
+          "nominal_power": "Additional draw in W when the device is switched on (not counting its standby draw).",
+          "power_sensor_entity_id": "Measured draw of the device. Several devices may share one sensor; the draw is split by nominal power.",
+          "check_usable_template": "Template; the device is used only while it renders true. An error counts as false.",
+          "delay_activate_min": "Surplus must last this long before the device starts.",
+          "ontime_duration_min": "Once started, the device stays on at least this long.",
+          "delay_deactivate_min": "A shortfall must last this long before the device stops.",
+          "offtime_duration_min": "Once stopped, the device stays off at least this long.",
+          "ramp_grace_min": "Time after switching on before the measured draw is trusted (heat pumps about 15 minutes).",
+          "external_override_min": "After a manual or outside switch, the device is left alone at least this long (and at least for its minimum on or off time).",
+          "activate_actions": "Run instead of turning the controlled entity on.",
+          "deactivate_actions": "Run instead of turning the controlled entity off.",
+          "standby_power": "If the measured draw stays below this, the device is switched off until the next daily reset. 0 = off. Ignored for shared power sensors.",
+          "max_daily_runtime": "The device stops after this runtime per day. Empty = no limit."
+        },
+        "sections": {
+          "policies": {
+            "name": "Policies",
+            "description": "Templates that override the Priority and Minimum battery SOC numbers.",
+            "data": {
+              "priority_template": "Priority template",
+              "battery_min_soc_template": "Minimum battery SOC template"
+            },
+            "data_description": {
+              "priority_template": "Template giving a priority 1-100; overrides the Priority number while it renders a valid value.",
+              "battery_min_soc_template": "Template giving a minimum SOC 0-100; overrides the Minimum battery SOC number while valid."
+            }
+          },
+          "goal": {
+            "name": "Goal",
+            "description": "Run the device until a condition is met; force it on at the latest start if surplus did not do it.",
+            "data": {
+              "goal_enabled": "Goal",
+              "goal_needed_template": "Needed condition",
+              "goal_done_template": "Done condition",
+              "goal_latest_start": "Latest start",
+              "goal_force_until": "Force until",
+              "goal_force_template": "Force condition",
+              "goal_max_forced_min": "Maximum forced runtime",
+              "goal_surplus_use": "Surplus runs"
+            },
+            "data_description": {
+              "goal_enabled": "Run the device until a goal is met, forced at a latest start time if necessary.",
+              "goal_needed_template": "Template; true when the goal is needed (for example tank cold).",
+              "goal_done_template": "Template; true when the goal is met. A forced run then ends: the device runs on only while surplus covers it, even during its minimum on time. Runs started on surplus or by hand keep their minimum on time unless forcing took them over (with surplus runs only while pending the device stops at once).",
+              "goal_latest_start": "If the goal is still pending at this time, the device is forced on. Empty = never forced.",
+              "goal_force_until": "End of the forcing window. Empty or the reset time = end of the goal day.",
+              "goal_force_template": "Template; forcing is allowed only while true (for example low tariff).",
+              "goal_max_forced_min": "Cap on forced runtime per goal day.",
+              "goal_surplus_use": "Whether the device also runs on surplus when the goal is not pending."
+            }
+          }
         }
       },
-      "device_variable": {
-        "title": "Variable power device configuration",
+      "variable": {
+        "title": "Variable power device",
+        "description": "Settings of {name}. The kind cannot be changed; a new name keeps the entity ids.",
         "data": {
           "name": "Name",
           "entity_id": "Controlled entity",
-          "nominal_power": "Nominal power",
-          "power_sensor_entity_id": "Power sensor entity",
-          "power_entity_id": "Power control entity",
+          "nominal_power": "Minimum power",
+          "power_sensor_entity_id": "Power sensor",
+          "power_entity_id": "Power entity",
           "power_max": "Maximum power",
           "power_step": "Power step",
-          "duration_power_min": "Minimum duration per power level",
-          "check_usable_template": "Check usable template",
+          "duration_power_min": "Power hold",
+          "power_divide_factor": "Power divide factor",
+          "check_usable_template": "Usable condition",
           "delay_activate_min": "Activation delay",
-          "ontime_duration_min": "Minimum ON time",
+          "ontime_duration_min": "Minimum on time",
           "delay_deactivate_min": "Deactivation delay",
-          "offtime_duration_min": "Minimum OFF time",
+          "offtime_duration_min": "Minimum off time",
+          "ramp_grace_min": "Ramp grace",
+          "external_override_min": "Override time",
           "activate_actions": "Activation actions",
           "deactivate_actions": "Deactivation actions",
-          "power_divide_factor": "Power divide factor",
-          "standby_power": "Standby power threshold",
-          "min_daily_runtime": "Minimum daily runtime",
-          "max_daily_runtime": "Maximum daily runtime",
-          "offpeak_time": "Off-peak fallback time"
+          "standby_power": "Standby power",
+          "max_daily_runtime": "Maximum daily runtime"
         },
         "data_description": {
-          "name": "A friendly name for this device.",
-          "entity_id": "The entity used to toggle the device on or off.",
-          "nominal_power": "Initial power level used when the device is first activated (watts).",
-          "power_sensor_entity_id": "Sensor reporting the actual power consumption of this device.",
-          "power_entity_id": "The number or input_number entity used to set the current power level of this device.",
-          "power_max": "Maximum allowed power for this device (watts).",
-          "power_step": "Increment by which the power is raised or lowered each cycle (watts).",
-          "duration_power_min": "Minimum time (minutes) the device must hold a power level before it is changed again.",
-          "check_usable_template": "A template that evaluates to true when this device is eligible to be switched on.",
-          "delay_activate_min": "Minimum time (minutes) of sufficient excess power before the device is turned on.",
-          "ontime_duration_min": "Minimum time (minutes) the device must stay on after being activated.",
-          "delay_deactivate_min": "Minimum time (minutes) of insufficient excess power before the device is turned off.",
-          "offtime_duration_min": "Minimum time (minutes) the device must stay off after being deactivated.",
-          "activate_actions": "Actions to execute when the device is activated.",
-          "deactivate_actions": "Actions to execute when the device is deactivated.",
-          "power_divide_factor": "Divide the excess power by this factor before applying it to the power control entity (e.g. for three-phase devices set to 3).",
-          "standby_power": "If the device is on and its measured power drops below this threshold (watts), it is immediately deactivated and will not be re-enabled until the next daily reset.",
-          "min_daily_runtime": "Force the device on at the off-peak time if it has not yet accumulated this many minutes of runtime today.",
-          "max_daily_runtime": "Switch the device off once it has accumulated this many minutes of runtime today.",
-          "offpeak_time": "Time of day at which the device is force-started if its minimum daily runtime has not been reached."
+          "name": "Display name. The entity ids are derived from the first name and never change.",
+          "entity_id": "The switch or similar entity that turns the device on and off. A select needs activation and deactivation actions.",
+          "nominal_power": "Lowest power level in W; the device starts at this level or above.",
+          "power_sensor_entity_id": "Measured draw of the device. Several devices may share one sensor; the draw is split by nominal power.",
+          "power_entity_id": "Number or similar entity that sets the device's power.",
+          "power_max": "Highest power level in W.",
+          "power_step": "Power levels are set in steps of this size (W).",
+          "duration_power_min": "Minimum time before an increase.",
+          "power_divide_factor": "The power is divided by this before it is written to the power entity (for example 230 for amps).",
+          "check_usable_template": "Template; the device is used only while it renders true. An error counts as false.",
+          "delay_activate_min": "Surplus must last this long before the device starts.",
+          "ontime_duration_min": "Once started, the device stays on at least this long.",
+          "delay_deactivate_min": "A shortfall must last this long before the device stops.",
+          "offtime_duration_min": "Once stopped, the device stays off at least this long.",
+          "ramp_grace_min": "Time after switching on before the measured draw is trusted (heat pumps about 15 minutes).",
+          "external_override_min": "After a manual or outside switch, the device is left alone at least this long (and at least for its minimum on or off time).",
+          "activate_actions": "Run instead of turning the controlled entity on.",
+          "deactivate_actions": "Run instead of turning the controlled entity off.",
+          "standby_power": "If the measured draw stays below this, the device is switched off until the next daily reset. 0 = off. Ignored for shared power sensors.",
+          "max_daily_runtime": "The device stops after this runtime per day. Empty = no limit."
+        },
+        "sections": {
+          "policies": {
+            "name": "Policies",
+            "description": "Templates that override the Priority and Minimum battery SOC numbers.",
+            "data": {
+              "priority_template": "Priority template",
+              "battery_min_soc_template": "Minimum battery SOC template"
+            },
+            "data_description": {
+              "priority_template": "Template giving a priority 1-100; overrides the Priority number while it renders a valid value.",
+              "battery_min_soc_template": "Template giving a minimum SOC 0-100; overrides the Minimum battery SOC number while valid."
+            }
+          },
+          "goal": {
+            "name": "Goal",
+            "description": "Run the device until a condition is met; force it on at the latest start if surplus did not do it.",
+            "data": {
+              "goal_enabled": "Goal",
+              "goal_needed_template": "Needed condition",
+              "goal_done_template": "Done condition",
+              "goal_latest_start": "Latest start",
+              "goal_force_until": "Force until",
+              "goal_force_template": "Force condition",
+              "goal_max_forced_min": "Maximum forced runtime",
+              "goal_surplus_use": "Surplus runs"
+            },
+            "data_description": {
+              "goal_enabled": "Run the device until a goal is met, forced at a latest start time if necessary.",
+              "goal_needed_template": "Template; true when the goal is needed (for example tank cold).",
+              "goal_done_template": "Template; true when the goal is met. A forced run then ends: the device runs on only while surplus covers it, even during its minimum on time. Runs started on surplus or by hand keep their minimum on time unless forcing took them over (with surplus runs only while pending the device stops at once).",
+              "goal_latest_start": "If the goal is still pending at this time, the device is forced on. Empty = never forced.",
+              "goal_force_until": "End of the forcing window. Empty or the reset time = end of the goal day.",
+              "goal_force_template": "Template; forcing is allowed only while true (for example low tariff).",
+              "goal_max_forced_min": "Cap on forced runtime per goal day.",
+              "goal_surplus_use": "Whether the device also runs on surplus when the goal is not pending."
+            }
+          }
+        }
+      },
+      "self_regulating": {
+        "title": "Self-regulating device",
+        "description": "Settings of {name}. The kind cannot be changed; a new name keeps the entity ids.",
+        "data": {
+          "name": "Name",
+          "power_sensor_entity_id": "Power sensor",
+          "nominal_power": "Minimum start power",
+          "power_max": "Maximum budget",
+          "check_usable_template": "Usable condition",
+          "feed_actions": "Feed actions",
+          "feed_interval_sec": "Feed interval",
+          "idle_release_min": "Idle release",
+          "delay_activate_min": "Charging start debounce",
+          "delay_deactivate_min": "Charging stop debounce",
+          "activate_actions": "Charging start actions",
+          "deactivate_actions": "Charging stop actions"
+        },
+        "data_description": {
+          "name": "Display name. The entity ids are derived from the first name and never change.",
+          "power_sensor_entity_id": "Measured draw of the device.",
+          "nominal_power": "The device needs at least this budget (W) to start drawing.",
+          "power_max": "Highest budget handed to the device (W).",
+          "check_usable_template": "Template; the device gets a budget only while it renders true (for example car connected).",
+          "feed_actions": "Run every feed interval with the variables pgrid, ppv, pakku, budget_w, draw_w, grid_w, pv_w, battery_w, soc and data_status.",
+          "feed_interval_sec": "How often the feed actions run.",
+          "idle_release_min": "Release the reserved budget to other devices after not drawing this long.",
+          "delay_activate_min": "Drawing for this long counts as charging.",
+          "delay_deactivate_min": "Not drawing for this long ends charging.",
+          "activate_actions": "Run when charging starts.",
+          "deactivate_actions": "Run when charging stops."
+        },
+        "sections": {
+          "policies": {
+            "name": "Policies",
+            "description": "Templates that override the Priority and Minimum battery SOC numbers.",
+            "data": {
+              "priority_template": "Priority template",
+              "battery_min_soc_template": "Minimum battery SOC template"
+            },
+            "data_description": {
+              "priority_template": "Template giving a priority 1-100; overrides the Priority number while it renders a valid value.",
+              "battery_min_soc_template": "Template giving a minimum SOC 0-100; overrides the Minimum battery SOC number while valid."
+            }
+          }
         }
       }
+    },
+    "error": {
+      "name_exists": "A device with this name already exists.",
+      "name_reserved": "This name cannot be used; choose another one.",
+      "invalid_template": "Not a valid template: {templates}.",
+      "nominal_power_required": "Enter a nominal power greater than 0 W.",
+      "power_max_le_nominal": "The maximum power must be greater than the nominal power.",
+      "step_invalid": "The power step must be greater than 0 W.",
+      "needs_actions": "A select entity needs activation and deactivation actions.",
+      "feed_actions_required": "A self-regulating device needs feed actions.",
+      "goal_conditions_required": "A goal needs a needed condition and a done condition.",
+      "force_until_invalid": "Force until must lie after the latest start within the goal day.",
+      "entity_not_found": "The entity does not exist.",
+      "entity_in_use": "Another device already controls this entity. Configure that device instead; two devices on one entity would switch the same load."
+    },
+    "abort": {
+      "unsupported_device_type": "Device type {device_type} is not supported."
     }
   },
   "selector": {
     "device_type": {
       "options": {
-        "basic": "Basic (on/off)",
-        "variable": "Variable power"
+        "basic": "On/off",
+        "variable": "Variable power",
+        "self_regulating": "Self-regulating (fed a budget)"
+      }
+    },
+    "goal_surplus_use": {
+      "options": {
+        "always": "Always",
+        "while_pending": "Only while the goal is pending"
       }
     }
   },
   "entity": {
     "sensor": {
       "managed_power": {
-        "name": "Managed Power"
+        "name": "Managed power"
       },
       "virtual_excess_power": {
-        "name": "Virtual Excess Power"
+        "name": "Virtual excess power"
+      },
+      "house_consumption": {
+        "name": "House consumption"
+      },
+      "grid_import": {
+        "name": "Grid import"
+      },
+      "grid_export": {
+        "name": "Grid export"
+      },
+      "surplus": {
+        "name": "Surplus"
+      },
+      "data_status": {
+        "name": "Data status",
+        "state": {
+          "starting": "Starting",
+          "ok": "OK",
+          "hold": "Hold",
+          "stopped": "Stopped"
+        }
+      },
+      "status": {
+        "name": "Status",
+        "state": {
+          "unmanaged": "Unmanaged",
+          "device_unavailable": "Device unavailable",
+          "blocked": "Blocked",
+          "off": "Off",
+          "starting": "Starting",
+          "on": "On",
+          "stopping": "Stopping",
+          "locked_on": "Locked on",
+          "locked_off": "Locked off",
+          "forced": "Forced",
+          "feeding": "Feeding",
+          "idle": "Idle",
+          "error": "Error"
+        }
+      },
+      "goal": {
+        "name": "Goal",
+        "state": {
+          "idle": "Idle",
+          "pending": "Pending",
+          "forced": "Forced",
+          "done": "Done",
+          "failed": "Failed"
+        }
+      },
+      "budget": {
+        "name": "Budget"
       },
       "daily_runtime": {
-        "name": "Daily Runtime"
+        "name": "Daily runtime"
       }
     },
     "switch": {
@@ -267,14 +660,96 @@
         "name": "Priority"
       },
       "battery_min_soc": {
-        "name": "Minimum Battery SOC"
+        "name": "Minimum battery SOC"
       }
     }
   },
   "services": {
+    "reload": {
+      "name": "Reload",
+      "description": "Reloads all PV Excess Manager entries."
+    },
     "reset_device_runtime": {
       "name": "Reset device runtime",
-      "description": "Reset the daily runtime counter for a managed device to zero."
+      "description": "Resets the daily runtime of a device to zero and clears its standby latch and start block."
+    },
+    "reset_goal": {
+      "name": "Reset goal",
+      "description": "Resets the goal of a device to idle, reopens forcing and clears the forced runtime of the goal day."
+    },
+    "get_decision_log": {
+      "name": "Get decision log",
+      "description": "Returns the latest decisions of the integration, of one device or of all.",
+      "fields": {
+        "entity_id": {
+          "name": "Entity",
+          "description": "Any entity of the device whose decisions are wanted. Empty returns the decisions of all devices."
+        },
+        "limit": {
+          "name": "Limit",
+          "description": "Maximum number of decisions (newest last)."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "self_regulating_active": {
+      "message": "A self-regulating device cannot be switched; it is fed a budget and follows its own charging."
+    },
+    "wrong_service_target": {
+      "message": "This action does not apply to this entity. Use reset device runtime on a Daily runtime sensor and reset goal on a goal sensor."
+    },
+    "unknown_entity": {
+      "message": "{entity_id} is not an entity of PV Excess Manager."
+    },
+    "invalid_number": {
+      "message": "{value} is not a valid number."
+    }
+  },
+  "issues": {
+    "template_sensor_inputs": {
+      "title": "Inputs without freshness check",
+      "description": "These inputs are provided by an integration that only writes when the value changes: {entities}. Their age cannot be checked, so a frozen value goes unnoticed. Use the source sensors of your inverter or meter instead, with the grid and battery invert options if their sign is reversed."
+    },
+    "inputs_unavailable": {
+      "title": "Input data missing",
+      "description": "PV Excess Manager has had no usable grid or battery data since {since}. Surplus is treated as 0 W and surplus-powered devices stop. Check the inverter and meter integrations."
+    },
+    "production_untrusted": {
+      "title": "Production does not match the meter",
+      "description": "The energy balance of the production sensors ({entities}) with the grid and battery readings keeps failing. Production is ignored until the balance passes again; check the production sensors and the production includes battery option."
+    },
+    "template_error": {
+      "title": "Template error in {name}",
+      "description": "The template {key} of {name} has failed for more than 10 minutes. Its fallback is used (priority and minimum SOC fall back to the number entities; usable and goal conditions count as false)."
+    },
+    "needs_configuration": {
+      "title": "{name} needs feed actions",
+      "description": "{name} is a self-regulating device without feed actions, so it gets no budget. Add the feed actions in the device options."
+    },
+    "wallbox_migrated": {
+      "title": "{name} is now a self-regulating device",
+      "description": "{name} is now a self-regulating device fed with a surplus budget. The integration no longer switches the charger or sets its current and phases: if the switch the old version used for charging is still on, turn it off yourself. Set the charger up for its PV-surplus regulation (logic mode Eco, \"use PV surplus\" and \"allow charge pause\" on, a negative grid target such as -500 W), check the feed actions, and disable any automation that also sends PV data or resets these charger settings."
+    },
+    "runtime_goal_migrated": {
+      "title": "{name}: minimum daily runtime is now a goal",
+      "description": "{name}'s minimum daily runtime is now a goal with the same effect. Consider needed/done conditions based on the device's real state."
+    },
+    "migration_incomplete": {
+      "title": "{name} could not be migrated completely",
+      "description": "{name}: {fields} could not be migrated as configured. Check these settings in the device options (a minimum daily runtime is now configured in the Goal section); the former values are listed under migrated_from in the device diagnostics."
+    },
+    "command_failed": {
+      "title": "{name} does not follow its commands",
+      "description": "Switching {name} failed several times in a row: the command raised an error or the device did not change. The integration keeps trying, waiting longer after every failure (at most 30 minutes). Check the device and its controlled entity; the Status sensor and the decision log show the last error. This issue disappears once a command works."
+    },
+    "entity_unavailable": {
+      "title": "{name}: {entity} is unavailable",
+      "description": "{entity}, the controlled entity of {name}, has reported no on/off state for 10 minutes, so the integration cannot switch {name} and does not know whether it runs. Check the device, or the entity id in the device options if the entity was renamed."
+    },
+    "internal_error": {
+      "title": "PV Excess Manager stopped deciding",
+      "description": "Every evaluation fails with an internal error ({error}), so no device is switched until this is solved; devices stay as they are. The log has the details. This issue disappears after the next evaluation that works."
     }
   }
 }

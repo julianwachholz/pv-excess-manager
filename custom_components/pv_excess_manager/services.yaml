@@ -1,3 +1,29 @@
 reload:
-  name: Reload
-  description: Reload PV Excess Manager configuration
+
+reset_device_runtime:
+  target:
+    entity:
+      integration: pv_excess_manager
+      domain: sensor
+
+reset_goal:
+  target:
+    entity:
+      integration: pv_excess_manager
+      domain: sensor
+
+get_decision_log:
+  fields:
+    entity_id:
+      required: false
+      selector:
+        entity:
+          integration: pv_excess_manager
+    limit:
+      required: false
+      default: 50
+      selector:
+        number:
+          min: 1
+          max: 500
+          mode: box

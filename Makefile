@@ -3,10 +3,11 @@ help:
 	@echo "  run   - Run Home Assistant with the custom components"
 
 install:
-	uv sync
+	uv sync --group dev
 
 link:
-	ln -fs $(PWD)/custom_components ./config/custom_components
+	mkdir -p ./config
+	ln -fsn $(PWD)/custom_components ./config/custom_components
 
-run:
+run: link
 	uv run hass -c ./config
