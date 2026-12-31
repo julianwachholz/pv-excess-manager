@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1
+
+- Power sensors created by the Energy dashboard (inverted or combined sensors) are now recognised as on-change-only.
+  Before, an idle battery at 0 W counted as stale after 90 s and the data status went to `stopped`. A repair issue now
+  recommends using the source sensor with the invert option.
+- A feed that is due while the previous one is still running is skipped quietly instead of failing with
+  `KeyError: 'silent'`.
+
 ## 1.0.0
 
 A rebuild of the decision core and the Home Assistant runtime: meter frames with input validation and a data status,

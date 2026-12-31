@@ -1,14 +1,16 @@
 """Input parsing, on-change-only detection, policies and write values (3.2, 3.4, 4.7, 5.5, 6)."""
 
+import asyncio
 import math
 from datetime import timedelta
 
-from homeassistant.core import Context, HomeAssistant, State
+from homeassistant.core import Context, HomeAssistant, ServiceCall, State
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 
-from custom_components.pv_excess_manager.actuator import write_value
+from custom_components.pv_excess_manager.actuator import build_actions, write_value
 from custom_components.pv_excess_manager.const import DOMAIN
 from custom_components.pv_excess_manager.core import Quality
 from custom_components.pv_excess_manager.inputs import (
@@ -173,3 +175,42 @@ async def test_policy_renderer_overrides_and_falls_back(hass: HomeAssistant) -> 
     assert values.force_allowed is True
     assert values.errors == ()
     assert plain.errors_since is None
+
+
+async def test_energy_dashboard_sensors_are_on_change_only(hass: HomeAssistant) -> None:
+    """The inverted power sensors created by the Energy dashboard write only on change (3.4)."""
+    entry = er.async_get(hass).async_get_or_create("sensor", "energy", "battery_inverted")
+    assert detect_on_change_only(hass, [entry.entity_id]) == ({entry.entity_id}, frozenset())
+
+
+async def test_overlapping_feed_run_is_skipped_quietly(hass: HomeAssistant) -> None:
+    """A feed that is due while the previous one still runs is skipped without an exception (4.8)."""
+    started = asyncio.Event()
+    release = asyncio.Event()
+    calls: list[ServiceCall] = []
+
+    async def slow_feed(call: ServiceCall) -> None:
+        calls.append(call)
+        started.set()
+        await release.wait()
+
+    hass.services.async_register("test", "feed", slow_feed)
+    actions = build_actions(
+        hass,
+        name="Wallbox",
+        entity_id=None,
+        power_entity_id=None,
+        divide=1.0,
+        activate=[],
+        deactivate=[],
+        feed=[{"action": "test.feed"}],
+    )
+    assert actions.feed is not None
+    first = hass.async_create_task(actions.feed.async_run({}, Context()))
+    await started.wait()
+    try:
+        assert await actions.feed.async_run({}, Context()) is None
+    finally:
+        release.set()
+        await first
+    assert len(calls) == 1

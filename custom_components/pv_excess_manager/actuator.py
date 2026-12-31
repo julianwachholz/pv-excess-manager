@@ -106,7 +106,7 @@ def build_actions(  # noqa: PLR0913
         divide=divide,
         activate=script(activate, "activate", "queued", "WARNING"),
         deactivate=script(deactivate, "deactivate", "queued", "WARNING"),
-        feed=script(feed, "feed", "single", "silent"),
+        feed=script(feed, "feed", "single", "SILENT"),
     )
 
 

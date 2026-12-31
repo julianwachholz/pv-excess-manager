@@ -143,7 +143,17 @@ RESERVED_SLUGS = frozenset({"main", "configuration", "data", "managed", "virtual
 
 # Integrations whose entities write only when their value changes (3.4).
 ON_CHANGE_ONLY_DOMAINS = frozenset(
-    {"template", "min_max", "group", "filter", "statistics", "derivative", "integration", "utility_meter"}
+    {
+        "template",
+        "min_max",
+        "group",
+        "filter",
+        "statistics",
+        "derivative",
+        "integration",
+        "utility_meter",
+        "energy",  # inverted and combined power sensors of the Energy dashboard
+    }
 )
 
 # --- Adapter constants (Appendix A) ------------------------------------------------------------------------------
