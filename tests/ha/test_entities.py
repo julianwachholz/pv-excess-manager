@@ -135,6 +135,7 @@ async def test_services_reset_runtime_reset_goal_get_decision_log(
     hass: HomeAssistant, freezer: FrozenDateTimeFactory
 ) -> None:
     """The entity services reset runtime and goal; the decision log is filtered by device (7.3, 9.8)."""
+    freezer.move_to("2026-06-15 20:00:00+00:00")  # outside the forcing window, whatever the wall clock says
     hass.states.async_set("switch.heater", "on")
     hass.states.async_set("switch.dryer", "off")
     await _setup(hass, device_data("Heater", **GOAL), device_data("Dryer", nominal_power=300), grid=-3000)
